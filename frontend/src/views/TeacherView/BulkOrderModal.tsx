@@ -6,7 +6,6 @@ import { useState, useEffect } from 'react';
 import { BookOpen, Send, ChevronDown } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { ModalShell } from '../../components/ui';
-import type { BulkOrderItem } from '../../types';
 
 const API = typeof window !== 'undefined' && window.location.hostname === 'localhost' ? 'http://localhost:3000' : '';
 

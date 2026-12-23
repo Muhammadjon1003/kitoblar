@@ -53,7 +53,7 @@ export default function PendingApprovalsPanel() {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {pendingOrders.map(order => (
+          {pendingOrders.map((order: any) => (
             <div
               key={order.id}
               className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
