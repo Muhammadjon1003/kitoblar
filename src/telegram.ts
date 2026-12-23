@@ -46,6 +46,8 @@ export function getStorageChannelId(): string {
   return formatChatId(envId);
 }
 
+export const STORAGE_CHANNEL_ID = getStorageChannelId();
+
 export function getSupplierGroupId(): string {
   const envId = process.env.SUPPLIER_GROUP_ID || process.env.NEXT_PUBLIC_SUPPLIER_GROUP_ID || process.env.STAFF_GROUP_ID || '';
   return formatChatId(envId);

@@ -67,21 +67,21 @@ if (WEBHOOK_DOMAIN) {
     console.warn('[Webhook Set Warning]:', err.message);
   });
   console.log(`Webhook target: ${cleanDomain}/telegram-webhook`);
-} else {
+} else if (!process.env.VERCEL && !process.env.NETLIFY) {
   // Polling for local development
   bot.launch().catch(err => console.warn('[Bot Launch Warning]:', err.message));
   console.log('Telegram bot started in polling mode.');
 }
 
-// Listen on port if NOT running on Vercel
-if (!process.env.VERCEL) {
+// Listen on port if NOT running on Vercel or Netlify
+if (!process.env.VERCEL && !process.env.NETLIFY) {
   app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
   });
 }
 
-// Enable graceful stop (outside Vercel)
-if (!process.env.VERCEL) {
+// Enable graceful stop (outside Vercel and Netlify)
+if (!process.env.VERCEL && !process.env.NETLIFY) {
   process.once('SIGINT', () => bot.stop('SIGINT'));
   process.once('SIGTERM', () => bot.stop('SIGTERM'));
 }

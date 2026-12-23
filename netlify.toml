@@ -1,0 +1,34 @@
+[build]
+  command = "npx prisma generate && cd frontend && npm install && npm run build"
+  publish = "frontend/dist"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+  external_node_modules = ["@prisma/client", "prisma"]
+  included_files = ["node_modules/.prisma/**"]
+
+[[redirects]]
+  from = "/backend/*"
+  to = "/.netlify/functions/api/backend/:splat"
+  status = 200
+
+[[redirects]]
+  from = "/telegram-webhook"
+  to = "/.netlify/functions/api/telegram-webhook"
+  status = 200
+
+[[redirects]]
+  from = "/webhook-*"
+  to = "/.netlify/functions/api/webhook-:splat"
+  status = 200
+
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/api/:splat"
+  status = 200
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
