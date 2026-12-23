@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { BookOpen, CheckSquare, Square, ChevronDown, FolderPlus, Users, UserPlus, Trash2, AlertTriangle } from 'lucide-react';
+import { BookOpen, CheckSquare, Square, ChevronDown, Trash2, AlertTriangle } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { StatusBadge, EmptyState, TableShell, Th, Td } from '../components/ui';
 import BulkOrderModal from './TeacherView/BulkOrderModal';
@@ -46,12 +46,13 @@ export default function TeacherView() {
 
   const groupStudents = students.filter(s => s.groupId === activeGroupId);
 
-  // Helper to check 3-month order rule: find active non-cancelled order in last 90 days
+  // Helper to check 3-month order rule: find active non-cancelled order in last 90 days for this group
   const getRecentActiveOrder = (studentId: string) => {
     const sOrders = getStudentOrders(studentId);
     const threeMonthsAgoMs = Date.now() - (90 * 24 * 60 * 60 * 1000);
     return sOrders.find(o => {
       if (o.status === 'CANCELLED') return false;
+      if (activeGroupId && o.groupId !== activeGroupId) return false;
       const t = o.createdAt ? new Date(o.createdAt).getTime() : (o.updatedAt ? new Date(o.updatedAt).getTime() : 0);
       return t > threeMonthsAgoMs;
     });
@@ -113,31 +114,6 @@ export default function TeacherView() {
           <span className="text-[11px] text-slate-600 font-semibold border border-slate-200 rounded-lg px-2.5 py-1.5 bg-slate-50 shrink-0">
             {groupStudents.length} ta talaba
           </span>
-
-          <div className="h-4 w-px bg-slate-200 hidden sm:block mx-1" />
-
-          {/* Teacher Group & Student Add Buttons */}
-          <button
-            onClick={() => setShowCreateGroup(true)}
-            className="sb-btn-secondary flex items-center gap-1.5 text-xs py-1.5 px-3"
-            title="Faqat o'zingiz uchun yangi guruh yaratish"
-          >
-            <FolderPlus className="w-3.5 h-3.5 text-slate-700" /> Guruh yaratish
-          </button>
-          <button
-            onClick={() => setShowAddStudent(true)}
-            className="sb-btn-secondary flex items-center gap-1.5 text-xs py-1.5 px-3"
-            title="Guruhingizga talaba qo'shish"
-          >
-            <Users className="w-3.5 h-3.5 text-slate-700" /> Talaba qo'shish
-          </button>
-          <button
-            onClick={() => setShowBulkAddStudent(true)}
-            className="sb-btn-secondary flex items-center gap-1.5 text-xs py-1.5 px-3 border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-bold"
-            title="Guruhingizga ko'plab talabalarni birvarakay qo'shish"
-          >
-            <UserPlus className="w-3.5 h-3.5 text-indigo-600" /> Ommaviy talaba qo'shish
-          </button>
         </div>
 
         <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 pt-1 sm:pt-0">

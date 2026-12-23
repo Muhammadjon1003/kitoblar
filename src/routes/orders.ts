@@ -147,6 +147,7 @@ router.post('/backend/orders', async (req, res) => {
     // 3-Month Order Check Rule: Require approval if student has an active order created within the last 90 days
     const ninetyDaysAgo = new Date(Date.now() - (90 * 24 * 60 * 60 * 1000));
     const studentIds = Array.from(new Set(body.map((item: any) => item.studentId).filter(Boolean)));
+    const groupIds = Array.from(new Set(body.map((item: any) => item.groupId).filter(Boolean)));
     const rawRole = String(
       req.headers['x-user-role'] ||
       body[0]?.userRole ||
@@ -162,13 +163,14 @@ router.post('/backend/orders', async (req, res) => {
     const existingRecentOrders = await prisma.erpOrder.findMany({
       where: {
         studentId: { in: studentIds },
+        groupId: { in: groupIds },
         status: { not: 'CANCELLED' },
         createdAt: { gte: ninetyDaysAgo }
       },
       include: { student: true }
     });
 
-    const blockedStudentIdSet = new Set(existingRecentOrders.map(o => o.studentId));
+    const blockedPairSet = new Set(existingRecentOrders.map(o => `${o.studentId}::${o.groupId}`));
 
     if (existingRecentOrders.length > 0 && !isPrivilegedRole && !isApprovalRequest) {
       const blockedStudents = existingRecentOrders.map(o => {
@@ -178,7 +180,7 @@ router.post('/backend/orders', async (req, res) => {
       return res.status(400).json({
         error: `Buyurtma berib bo'lmaydi: Quyidagi talabalarga so'nggi 3 oy ichida darslik buyurtma qilingan: ${blockedStudents}. SUPER_ADMIN yoki MANAGER ruxsati bilan so'rov yuborishingiz mumkin (requestApproval: true).`,
         requiresApproval: true,
-        blockedStudentIds: Array.from(blockedStudentIdSet),
+        blockedStudentIds: Array.from(new Set(existingRecentOrders.map(o => o.studentId))),
       });
     }
 
@@ -190,7 +192,7 @@ router.post('/backend/orders', async (req, res) => {
 
       const customPrice = bookPriceMap.get(String(bookId));
       const finalSotuvNarxi = (customPrice && customPrice > 0) ? customPrice : currentSotuvNarxi;
-      const needsApproval = blockedStudentIdSet.has(studentId) && (isApprovalRequest || !isPrivilegedRole);
+      const needsApproval = blockedPairSet.has(`${studentId}::${groupId}`) && (isApprovalRequest || !isPrivilegedRole);
       const managerNote = String(item.managerComment || body[0]?.managerComment || '').trim();
       const orderStatus = needsApproval ? 'PENDING_APPROVAL' : 'CREATED';
       const orderComment = needsApproval

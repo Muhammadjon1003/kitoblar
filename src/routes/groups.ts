@@ -1,10 +1,12 @@
 import { Router } from 'express';
 import { prisma } from '../prisma';
+import { fetchLmsData } from '../lmsService';
 
 const router = Router();
 
 // GET /backend/groups — fetch all groups, map to frontend Group shape
 router.get('/backend/groups', async (req, res) => {
+
   try {
     const groups = await prisma.erpGroup.findMany({
       orderBy: { createdAt: 'asc' },

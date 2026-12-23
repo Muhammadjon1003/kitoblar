@@ -2,7 +2,7 @@
  * views/TeacherView/BulkOrderModal.tsx — O'zbek tili
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { BookOpen, Send, ChevronDown } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { ModalShell } from '../../components/ui';
@@ -41,22 +41,29 @@ export default function BulkOrderModal({ selectedIds, activeGroupId, onClose, re
 
   const [entries, setEntries] = useState<Record<string, { categoryId: string; bookId: string; comment: string }>>({});
   const [managerComment, setManagerComment] = useState('');
+  const booksCacheRef = useRef<Record<string, InventoryItem[]>>({});
+
+  const loadBooksByCategory = async (catId: string): Promise<InventoryItem[]> => {
+    if (booksCacheRef.current[catId]) return booksCacheRef.current[catId];
+    const res = await fetch(`${API}/backend/books?categoryId=${catId}`);
+    if (!res.ok) throw new Error("Kitoblarni yuklab bo'lmadi");
+    const data = await res.json();
+
+    const mapped: InventoryItem[] = data.map((b: any) => ({
+      id: String(b.id),
+      title: b.name,
+      tgFileId: b.tgFileId,
+      isReturned: false,
+      bookCost: 0
+    }));
+    booksCacheRef.current[catId] = mapped;
+    return mapped;
+  };
 
   const fetchBooksForStudent = async (studentId: string, catId: string) => {
     setLoadingStates(prev => ({ ...prev, [studentId]: true }));
     try {
-      const res = await fetch(`${API}/backend/books?categoryId=${catId}`);
-      if (!res.ok) throw new Error("Kitoblarni yuklab bo'lmadi");
-      const data = await res.json();
-
-      const mapped: InventoryItem[] = data.map((b: any) => ({
-        id: String(b.id),
-        title: b.name,
-        tgFileId: b.tgFileId,
-        isReturned: false,
-        bookCost: 0
-      }));
-
+      const mapped = await loadBooksByCategory(catId);
       setCategoryBooks(prev => ({ ...prev, [studentId]: mapped }));
       setEntries(prev => ({
         ...prev,
@@ -88,12 +95,17 @@ export default function BulkOrderModal({ selectedIds, activeGroupId, onClose, re
 
         setCategories(data);
         const firstCatId = String(data[0].id);
+        const firstBooks = await loadBooksByCategory(firstCatId);
+        const defaultBookId = firstBooks[0]?.id || '';
+
         const initialEntries = Object.fromEntries(
-          selectedIds.map(id => [id, { categoryId: firstCatId, bookId: '', comment: '' }])
+          selectedIds.map(id => [id, { categoryId: firstCatId, bookId: defaultBookId, comment: '' }])
+        );
+        const initialBooks = Object.fromEntries(
+          selectedIds.map(id => [id, firstBooks])
         );
         setEntries(initialEntries);
-
-        await Promise.all(selectedIds.map(sid => fetchBooksForStudent(sid, firstCatId)));
+        setCategoryBooks(initialBooks);
       } catch (err: any) {
         setError(err.message);
       } finally {

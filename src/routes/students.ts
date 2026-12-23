@@ -1,12 +1,14 @@
 import { Router } from 'express';
 import { prisma } from '../prisma';
+import { fetchLmsData } from '../lmsService';
 
 const router = Router();
 
-// GET /backend/students — fetch all students (optionally filter by groupId)
+// GET /backend/students — fetch all students from PostgreSQL (LMS-synced + remaining legacy)
 router.get('/backend/students', async (req, res) => {
+  const { groupId } = req.query;
+
   try {
-    const { groupId } = req.query;
     const where: any = {};
     if (groupId) where.groupId = groupId as string;
     const students = await prisma.erpStudent.findMany({
