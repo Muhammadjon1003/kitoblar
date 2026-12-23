@@ -9,6 +9,7 @@
 // ─── Order State Machine (TR § 3) ─────────────────────────────────────────────
 // Strict linear progression with two side-exit states.
 export type OrderStatus =
+  | 'PENDING_APPROVAL' // Awaiting Manager/SuperAdmin approval (90-day rule)
   | 'CREATED'    // Teacher submitted; Cashier must collect payment
   | 'PAID'       // Cashier confirmed receipt; awaiting Logistics
   | 'ORDERED'    // Logistics routed to supplier via Telegram CDN
@@ -153,4 +154,5 @@ export type SubPage =
   | 'groups'        // MANAGER — groups management
   | 'users'         // MANAGER — staff accounts management
   | 'narxsozlama'   // MANAGER — price settings
+  | 'approvals'     // MANAGER / SUPER_ADMIN — 90-day order approvals
   | 'admin_console';// SUPER_ADMIN — developer / superadmin control console

@@ -28,10 +28,11 @@ interface BulkOrderModalProps {
   selectedIds: string[];
   activeGroupId: string;
   onClose: () => void;
+  requestApproval?: boolean;
 }
 
-export default function BulkOrderModal({ selectedIds, activeGroupId, onClose }: BulkOrderModalProps) {
-  const { getStudentName, createBulkOrders } = useApp();
+export default function BulkOrderModal({ selectedIds, activeGroupId, onClose, requestApproval = false }: BulkOrderModalProps) {
+  const { getStudentName, createBulkOrders, currentUser } = useApp();
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [categoryBooks, setCategoryBooks] = useState<Record<string, InventoryItem[]>>({});
@@ -40,6 +41,7 @@ export default function BulkOrderModal({ selectedIds, activeGroupId, onClose }: 
   const [error, setError] = useState<string | null>(null);
 
   const [entries, setEntries] = useState<Record<string, { categoryId: string; bookId: string; comment: string }>>({});
+  const [managerComment, setManagerComment] = useState('');
 
   const fetchBooksForStudent = async (studentId: string, catId: string) => {
     setLoadingStates(prev => ({ ...prev, [studentId]: true }));
@@ -113,11 +115,23 @@ export default function BulkOrderModal({ selectedIds, activeGroupId, onClose }: 
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const items: BulkOrderItem[] = selectedIds.map(sid => ({
+    const missingBook = selectedIds.some(sid => !entries[sid]?.bookId);
+    if (missingBook) {
+      setError("Har bir talaba uchun darslik (kitob) tanlanishi shart.");
+      return;
+    }
+    if (requestApproval && !managerComment.trim()) {
+      setError("Menejer uchun umumiy izoh kiritilishi shart.");
+      return;
+    }
+    const items: any[] = selectedIds.map(sid => ({
       studentId: sid,
       groupId: activeGroupId,
       bookId: entries[sid]?.bookId || '',
       comment: entries[sid]?.comment || '',
+      requestApproval,
+      managerComment: requestApproval ? managerComment.trim() : '',
+      userRole: currentUser?.role || '',
     }));
     createBulkOrders(items);
     onClose();
@@ -202,10 +216,25 @@ export default function BulkOrderModal({ selectedIds, activeGroupId, onClose }: 
               </div>
             );
           })}
+          {requestApproval && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 space-y-1.5">
+              <label className="block text-xs font-bold text-amber-900">
+                Menejer uchun umumiy izoh ({selectedIds.length} ta talaba uchun)
+              </label>
+              <textarea
+                rows={2}
+                required
+                className="sb-input w-full text-xs font-medium bg-white border-amber-200"
+                placeholder="90 kun ichida qayta buyurtma berish sababini yozing..."
+                value={managerComment}
+                onChange={e => setManagerComment(e.target.value)}
+              />
+            </div>
+          )}
           <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 mt-2">
             <button type="button" onClick={onClose} className="sb-btn-secondary text-xs">Bekor qilish</button>
             <button type="submit" className="sb-btn-primary flex items-center gap-1.5 text-xs">
-              <Send className="w-3.5 h-3.5" /> Buyurtma berish
+              <Send className="w-3.5 h-3.5" /> {requestApproval ? "Ruxsat so'rovini yuborish" : "Buyurtma berish"}
             </button>
           </div>
         </form>

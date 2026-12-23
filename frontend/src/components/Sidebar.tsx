@@ -28,6 +28,7 @@ const ROLE_NAV: Record<UserRole, NavItem[]> = {
   ],
   MANAGER:   [
     { key: 'analytics',     label: 'Moliyaviy tahlil' },
+    { key: 'approvals',     label: 'Tasdiqlashlar (90-kun)' },
     { key: 'ledger',        label: 'Buyurtmalar hisoboti' },
     { key: 'admin_console', label: '⚡ SuperAdmin Konsol' },
     { key: 'groups',        label: 'Guruhlar boshqaruvi' },
@@ -36,6 +37,7 @@ const ROLE_NAV: Record<UserRole, NavItem[]> = {
   ],
   SUPER_ADMIN: [
     { key: 'admin_console', label: '⚡ SuperAdmin Konsol' },
+    { key: 'approvals',     label: 'Tasdiqlashlar (90-kun)' },
     { key: 'analytics',     label: 'Moliyaviy tahlil' },
     { key: 'ledger',        label: 'Buyurtmalar hisoboti' },
     { key: 'pipeline',      label: 'CRM Yo\'nalishi' },

@@ -190,10 +190,11 @@ router.post('/backend/orders', async (req, res) => {
 
       const customPrice = bookPriceMap.get(String(bookId));
       const finalSotuvNarxi = (customPrice && customPrice > 0) ? customPrice : currentSotuvNarxi;
-      const needsApproval = blockedStudentIdSet.has(studentId) && !isPrivilegedRole;
+      const needsApproval = blockedStudentIdSet.has(studentId) && (isApprovalRequest || !isPrivilegedRole);
+      const managerNote = String(item.managerComment || body[0]?.managerComment || '').trim();
       const orderStatus = needsApproval ? 'PENDING_APPROVAL' : 'CREATED';
       const orderComment = needsApproval
-        ? `[90-kun ruxsat so'rovi] ${comment ?? ''}`.trim()
+        ? `[90-kun ruxsat so'rovi]${managerNote ? ` [Menejer uchun: ${managerNote}]` : ''} ${comment ?? ''}`.trim()
         : (comment ?? '');
 
       return prisma.erpOrder.create({

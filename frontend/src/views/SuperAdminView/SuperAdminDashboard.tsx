@@ -17,11 +17,13 @@ import SupplierOrderHistory from '../LogisticsView/SupplierOrderHistory';
 import LogisticsBooksCatalog from '../LogisticsView/LogisticsBooksCatalog';
 import CashierDashboard from '../CashierView/CashierDashboard';
 import TeacherView from '../TeacherView';
+import PendingApprovalsPanel from '../../components/PendingApprovalsPanel';
 
 export default function SuperAdminDashboard() {
   const { activeSubPage } = useApp();
 
   if (activeSubPage === 'admin_console') return <SuperAdminConsole />;
+  if (activeSubPage === 'approvals')     return <PendingApprovalsPanel />;
   if (activeSubPage === 'analytics')     return <MoliyaviyTahlil />;
   if (activeSubPage === 'ledger')        return <LedgerTable />;
   if (activeSubPage === 'groups' || activeSubPage === 'coverage') return <ManagerGroupsView />;

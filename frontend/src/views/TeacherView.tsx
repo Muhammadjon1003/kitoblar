@@ -36,6 +36,7 @@ export default function TeacherView() {
 
   const [selectedIds,           setSelectedIds]           = useState<Set<string>>(new Set());
   const [showModal,             setShowModal]             = useState(false);
+  const [requestApprovalMode,   setRequestApprovalMode]   = useState(false);
   const [showCreateGroup,       setShowCreateGroup]       = useState(false);
   const [showAddStudent,       setShowAddStudent]       = useState(false);
   const [showBulkAddStudent,   setShowBulkAddStudent]   = useState(false);
@@ -90,6 +91,7 @@ export default function TeacherView() {
     if (blockedList.length > 0) {
       setBlockedStudentsModal(blockedList);
     } else {
+      setRequestApprovalMode(false);
       setShowModal(true);
     }
   };
@@ -262,7 +264,8 @@ export default function TeacherView() {
 
       {showModal && (
         <BulkOrderModal selectedIds={[...selectedIds]} activeGroupId={activeGroupId}
-          onClose={() => { setShowModal(false); setSelectedIds(new Set()); }} />
+          requestApproval={requestApprovalMode}
+          onClose={() => { setShowModal(false); setRequestApprovalMode(false); setSelectedIds(new Set()); }} />
       )}
 
       {/* Teacher Group Creation Modal — locked to current teacher */}
@@ -366,7 +369,17 @@ export default function TeacherView() {
               ))}
             </div>
 
-            <div className="pt-2">
+            <div className="pt-2 flex flex-col gap-2">
+              <button
+                onClick={() => {
+                  setBlockedStudentsModal(null);
+                  setRequestApprovalMode(true);
+                  setShowModal(true);
+                }}
+                className="w-full py-2.5 px-4 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-xl shadow-sm transition-all"
+              >
+                Ruxsat so'rash (Izoh bilan)
+              </button>
               <button
                 onClick={() => setBlockedStudentsModal(null)}
                 className="w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs rounded-xl shadow-sm transition-all"
