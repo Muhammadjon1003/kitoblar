@@ -1,4 +1,4 @@
-import { bot, STORAGE_CHANNEL_ID, getStaffGroupId } from '../telegram';
+import { bot, getStorageChannelId, getStaffGroupId } from '../telegram';
 import { cleanBookName, generateBooksCSVBuffer } from '../routes/books';
 import { PrismaClient } from '@prisma/client';
 import { Markup } from 'telegraf';
@@ -12,6 +12,8 @@ export async function syncStorageChannel(bookId: number) {
       include: { category: true }
     });
     if (!book || !book.tgMessageId) return;
+    const storageChannelId = await getStorageChannelId();
+    if (!storageChannelId) return;
 
     const categoryName = book.category ? book.category.name : 'Umumiy';
     if (book.isSet && book.setDetails) {
@@ -23,10 +25,10 @@ export async function syncStorageChannel(bookId: number) {
         return `${i + 1}. ${f.name}${tag}`;
       }).join('\n');
       const caption = `🆔 ID: ${book.id}\n📦 Nomi: ${book.name}\n📂 Kategoriya: ${categoryName}\n\n📚 Tarkibidagi darsliklar (${mainFiles.length} ta asosiy darslik):\n${fileListStr}`;
-      await bot.telegram.editMessageCaption(STORAGE_CHANNEL_ID, book.tgMessageId, undefined, caption);
+      await bot.telegram.editMessageCaption(storageChannelId, book.tgMessageId, undefined, caption);
     } else {
       const caption = `🆔 ID: ${book.id}\n📖 Nomi: ${book.name}\n📂 Kategoriya: ${categoryName}`;
-      await bot.telegram.editMessageCaption(STORAGE_CHANNEL_ID, book.tgMessageId, undefined, caption);
+      await bot.telegram.editMessageCaption(storageChannelId, book.tgMessageId, undefined, caption);
     }
   } catch (e: any) {
     console.warn('[Storage Channel Auto-Sync Warning]:', e.message);
@@ -36,7 +38,9 @@ export async function syncStorageChannel(bookId: number) {
 export async function deleteStorageChannelMsg(tgMessageId: number) {
   if (!tgMessageId) return;
   try {
-    await bot.telegram.deleteMessage(STORAGE_CHANNEL_ID, tgMessageId);
+    const storageChannelId = await getStorageChannelId();
+    if (!storageChannelId) return;
+    await bot.telegram.deleteMessage(storageChannelId, tgMessageId);
   } catch (e: any) {
     console.warn('[Storage Channel Auto-Delete Warning]:', e.message);
   }

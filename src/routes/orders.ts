@@ -144,9 +144,20 @@ router.post('/backend/orders', async (req, res) => {
     });
     const bookPriceMap = new Map(dbBooks.map(b => [String(b.id), b.price ?? 0]));
 
-    // 3-Month Order Check Rule: Block new order if student has a non-cancelled order created within the last 90 days
+    // 3-Month Order Check Rule: Require approval if student has an active order created within the last 90 days
     const ninetyDaysAgo = new Date(Date.now() - (90 * 24 * 60 * 60 * 1000));
     const studentIds = Array.from(new Set(body.map((item: any) => item.studentId).filter(Boolean)));
+    const rawRole = String(
+      req.headers['x-user-role'] ||
+      body[0]?.userRole ||
+      body[0]?.requestedByRole ||
+      ''
+    ).trim().toUpperCase();
+    const isPrivilegedRole = rawRole === 'SUPER_ADMIN' || rawRole === 'MANAGER';
+    const isApprovalRequest = Boolean(
+      body[0]?.requestApproval ||
+      body.some((item: any) => item.requestApproval === true)
+    );
 
     const existingRecentOrders = await prisma.erpOrder.findMany({
       where: {
@@ -157,13 +168,17 @@ router.post('/backend/orders', async (req, res) => {
       include: { student: true }
     });
 
-    if (existingRecentOrders.length > 0) {
+    const blockedStudentIdSet = new Set(existingRecentOrders.map(o => o.studentId));
+
+    if (existingRecentOrders.length > 0 && !isPrivilegedRole && !isApprovalRequest) {
       const blockedStudents = existingRecentOrders.map(o => {
         const dateStr = o.createdAt ? new Date(o.createdAt).toISOString().slice(0, 10) : '';
         return `"${o.student?.fullName || 'Talaba'}" (${dateStr})`;
       }).join(', ');
       return res.status(400).json({
-        error: `Buyurtma berib bo'lmaydi: Quyidagi talabalarga so'nggi 3 oy ichida darslik buyurtma qilingan: ${blockedStudents}. Faqat eski buyurtma bekor qilingan (CANCELLED) bo'lsa yangi buyurtma berish mumkin.`
+        error: `Buyurtma berib bo'lmaydi: Quyidagi talabalarga so'nggi 3 oy ichida darslik buyurtma qilingan: ${blockedStudents}. SUPER_ADMIN yoki MANAGER ruxsati bilan so'rov yuborishingiz mumkin (requestApproval: true).`,
+        requiresApproval: true,
+        blockedStudentIds: Array.from(blockedStudentIdSet),
       });
     }
 
@@ -175,17 +190,22 @@ router.post('/backend/orders', async (req, res) => {
 
       const customPrice = bookPriceMap.get(String(bookId));
       const finalSotuvNarxi = (customPrice && customPrice > 0) ? customPrice : currentSotuvNarxi;
+      const needsApproval = blockedStudentIdSet.has(studentId) && !isPrivilegedRole;
+      const orderStatus = needsApproval ? 'PENDING_APPROVAL' : 'CREATED';
+      const orderComment = needsApproval
+        ? `[90-kun ruxsat so'rovi] ${comment ?? ''}`.trim()
+        : (comment ?? '');
 
       return prisma.erpOrder.create({
         data: {
           studentId,
           groupId,
           bookId,
-          status: 'CREATED',
+          status: orderStatus,
           amountPaid: 0,
           bookCost: bookCost ?? 0,
           sotuvNarxi: finalSotuvNarxi,
-          comment: comment ?? '',
+          comment: orderComment,
           updatedAt: today,
         },
       });
@@ -216,6 +236,74 @@ router.post('/backend/orders', async (req, res) => {
       teacherName: o.group?.teacherName || '',
       fulfilledSetDetails: o.fulfilledSetDetails,
     })));
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// PATCH /backend/orders/:id/approve — Approve a 90-day pending request (SUPER_ADMIN or MANAGER only)
+router.patch('/backend/orders/:id/approve', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const rawRole = String(req.headers['x-user-role'] || req.body?.userRole || '').trim().toUpperCase();
+    if (rawRole !== 'SUPER_ADMIN' && rawRole !== 'MANAGER') {
+      return res.status(403).json({
+        error: "Ruxsat yo'q: Faqat SUPER_ADMIN yoki MANAGER buyurtma so'rovini tasdiqlashi mumkin."
+      });
+    }
+
+    const existing = await prisma.erpOrder.findUnique({ where: { id } });
+    if (!existing) return res.status(404).json({ error: 'Order not found' });
+    if (existing.status !== 'PENDING_APPROVAL') {
+      return res.status(400).json({ error: `Buyurtma tasdiqlash kutilmoqda emas (joriy holat: ${existing.status}).` });
+    }
+
+    const today = new Date().toISOString().slice(0, 10);
+    const updated = await prisma.erpOrder.update({
+      where: { id },
+      data: {
+        status: 'CREATED',
+        comment: `${existing.comment ? existing.comment + ' | ' : ''}Tasdiqlandi (${rawRole})`,
+        updatedAt: today,
+      },
+      include: { student: true, group: true },
+    });
+
+    res.json({ success: true, order: updated });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// PATCH /backend/orders/:id/reject — Reject a 90-day pending request (SUPER_ADMIN or MANAGER only)
+router.patch('/backend/orders/:id/reject', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const rawRole = String(req.headers['x-user-role'] || req.body?.userRole || '').trim().toUpperCase();
+    if (rawRole !== 'SUPER_ADMIN' && rawRole !== 'MANAGER') {
+      return res.status(403).json({
+        error: "Ruxsat yo'q: Faqat SUPER_ADMIN yoki MANAGER buyurtma so'rovini rad etishi mumkin."
+      });
+    }
+
+    const existing = await prisma.erpOrder.findUnique({ where: { id } });
+    if (!existing) return res.status(404).json({ error: 'Order not found' });
+    if (existing.status !== 'PENDING_APPROVAL') {
+      return res.status(400).json({ error: `Buyurtma tasdiqlash kutilmoqda emas (joriy holat: ${existing.status}).` });
+    }
+
+    const today = new Date().toISOString().slice(0, 10);
+    const updated = await prisma.erpOrder.update({
+      where: { id },
+      data: {
+        status: 'CANCELLED',
+        comment: `${existing.comment ? existing.comment + ' | ' : ''}Rad etildi (${rawRole})`,
+        updatedAt: today,
+      },
+      include: { student: true, group: true },
+    });
+
+    res.json({ success: true, order: updated });
   } catch (e: any) {
     res.status(500).json({ error: e.message });
   }
