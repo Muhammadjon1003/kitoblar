@@ -13,6 +13,7 @@ import usersRouter from './routes/users';
 import systemRouter, { webhookLogger } from './routes/system';
 import warehouseRouter from './routes/warehouse';
 import externalApiRouter from './routes/externalApi';
+import { syncLmsToDatabase } from './lmsService';
 
 dotenv.config();
 
@@ -78,6 +79,14 @@ if (!process.env.VERCEL && !process.env.NETLIFY) {
   app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
   });
+
+  // Hourly LMS sync on persistent local/VM servers
+  const ONE_HOUR_MS = 60 * 60 * 1000;
+  setInterval(() => {
+    syncLmsToDatabase()
+      .then(res => console.log('[LMS Hourly Sync OK]:', res))
+      .catch(err => console.warn('[LMS Hourly Sync Warning]:', err.message));
+  }, ONE_HOUR_MS);
 }
 
 // Enable graceful stop (outside Vercel and Netlify)

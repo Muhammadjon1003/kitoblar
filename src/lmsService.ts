@@ -166,3 +166,84 @@ function resolveTeacherName(lmsName: string): string {
   cachedData = { groups, students, teachers, fetchedAt: now };
   return cachedData;
 }
+
+export async function syncLmsToDatabase() {
+  const { prisma } = await import('./prisma');
+  const { groups, students } = await fetchLmsData(true);
+
+  const lmsGroupIdToDbId = new Map<string, string>();
+  let groupsCreated = 0;
+  let groupsUpdated = 0;
+
+  for (const g of groups) {
+    const existing = await prisma.erpGroup.findUnique({ where: { lmsId: g.id } });
+    if (existing) {
+      await prisma.erpGroup.update({
+        where: { id: existing.id },
+        data: {
+          groupName: g.groupName,
+          teacherName: g.teacherName,
+          subjectCategory: g.subjectCategory,
+        },
+      });
+      lmsGroupIdToDbId.set(g.id, existing.id);
+      groupsUpdated++;
+    } else {
+      const created = await prisma.erpGroup.create({
+        data: {
+          lmsId: g.id,
+          groupName: g.groupName,
+          teacherName: g.teacherName,
+          subjectCategory: g.subjectCategory,
+          startDate: g.startDate,
+          endDate: g.endDate,
+          orderIntervalDays: g.orderIntervalDays,
+        },
+      });
+      lmsGroupIdToDbId.set(g.id, created.id);
+      groupsCreated++;
+    }
+  }
+
+  const existingStudents = await prisma.erpStudent.findMany({
+    where: { lmsId: { not: null } },
+    select: { id: true, lmsId: true, groupId: true, fullName: true },
+  });
+  const byLmsAndGroup = new Map<string, { id: string; fullName: string }>();
+  for (const s of existingStudents) {
+    if (s.lmsId) byLmsAndGroup.set(`${s.lmsId}::${s.groupId}`, { id: s.id, fullName: s.fullName });
+  }
+
+  let studentsCreated = 0;
+  let studentsUpdated = 0;
+
+  for (const s of students) {
+    const dbGroupId = lmsGroupIdToDbId.get(s.groupId);
+    if (!dbGroupId) continue;
+
+    const key = `${s.id}::${dbGroupId}`;
+    const existing = byLmsAndGroup.get(key);
+    if (existing) {
+      if (existing.fullName !== s.fullName) {
+        await prisma.erpStudent.update({
+          where: { id: existing.id },
+          data: { fullName: s.fullName },
+        });
+        studentsUpdated++;
+      }
+      continue;
+    }
+
+    await prisma.erpStudent.create({
+      data: {
+        lmsId: s.id,
+        fullName: s.fullName,
+        phoneNumber: '',
+        groupId: dbGroupId,
+      },
+    });
+    studentsCreated++;
+  }
+
+  return { groupsCreated, groupsUpdated, studentsCreated, studentsUpdated };
+}
